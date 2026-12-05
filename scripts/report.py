@@ -14,7 +14,7 @@ from openpyxl.drawing.image import Image as XLImage
 ap = argparse.ArgumentParser()
 ap.add_argument('--input', default='output/result.json')
 ap.add_argument('--out', default='output')
-ap.add_argument('--font', default='/System/Library/Fonts/Hiragino Sans GB.ttc')
+ap.add_argument('--font', default='')
 a = ap.parse_args()
 
 DARK = '1F2733'; GREY = '5B6470'
@@ -27,11 +27,26 @@ COLS = ['序号', '模块', '子模块', '巡检项', '判断标准', '优先级
 W = [5, 13, 11, 20, 26, 6, 8, 58, 26, 24]
 
 
+FONT_CANDS = [
+    '/System/Library/Fonts/Hiragino Sans GB.ttc',
+    '/System/Library/Fonts/PingFang.ttc',
+    'C:/Windows/Fonts/msyh.ttc',
+    'C:/Windows/Fonts/msyhbd.ttc',
+    'C:/Windows/Fonts/simhei.ttf',
+    '/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc',
+    '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
+]
+
+
 def font(sz, bold=False):
-    try:
-        return ImageFont.truetype(a.font, sz, index=2 if bold else 0)
-    except Exception:
-        return ImageFont.load_default()
+    cands = ([a.font] if a.font else []) + FONT_CANDS
+    for c in cands:
+        for idx in ((2, 0) if bold else (0, 2)):
+            try:
+                return ImageFont.truetype(c, sz, index=idx)
+            except Exception:
+                continue
+    return ImageFont.load_default()
 
 
 def safe(x):

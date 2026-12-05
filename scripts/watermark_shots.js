@@ -18,7 +18,13 @@ const CFG = (() => {
 })();
 const OUT = arg('out', CFG.outDir || 'output');
 const WM = path.join(OUT, 'wm');
-const CHROME = CFG.chrome || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const _fs = require('fs');
+const CHROME = CFG.chrome || (process.platform === 'win32'
+  ? (['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe', process.env.LOCALAPPDATA + '\\Google\\Chrome\\Application\\chrome.exe'].find(p => { try { return _fs.existsSync(p); } catch (e) { return false; } }) || 'chrome.exe')
+  : process.platform === 'darwin'
+    ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+    : (['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(p => { try { return _fs.existsSync(p); } catch (e) { return false; } }) || 'google-chrome'));
+const CHROME_PATH = CHROME;
 const PROXY = CFG.proxy || '';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -60,7 +66,7 @@ async function closePopups(pg) {
 (async () => {
   fs.mkdirSync(WM, { recursive: true });
   const browser = await puppeteer.launch({
-    executablePath: CHROME,
+    executablePath: CHROME_PATH,
     headless: 'new',
     args: [...(PROXY ? ['--proxy-server=' + PROXY] : []), '--no-sandbox', '--disable-dev-shm-usage']
   });

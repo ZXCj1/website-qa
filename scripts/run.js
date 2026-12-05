@@ -8,10 +8,16 @@ const fs = require('fs');
 const path = require('path');
 const puppeteer = require('puppeteer-core');
 const { execFile, execFileSync } = require('child_process');
-
 const args = process.argv.slice(2);
 const cfgPath = args[args.indexOf('--config') + 1] || 'config.json';
 const CFG = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+const _fs = require('fs');
+const CHROME = CFG.chrome || (process.platform === 'win32'
+  ? (['C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe', process.env.LOCALAPPDATA + '\\Google\\Chrome\\Application\\chrome.exe'].find(p => { try { return _fs.existsSync(p); } catch (e) { return false; } }) || 'chrome.exe')
+  : process.platform === 'darwin'
+    ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+    : (['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(p => { try { return _fs.existsSync(p); } catch (e) { return false; } }) || 'google-chrome'));
+
 const S = Object.assign({
   card: 'article', cardTitle: 'h2,h3,.post-card-title',
   cardLink: 'a[href*="/archives/"],a[href*="/post/"]',
@@ -96,7 +102,7 @@ const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); ret
 
 (async () => {
   const browser = await puppeteer.launch({
-    executablePath: CFG.chrome || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    executablePath: CHROME,
     headless: 'new',
     args: [
       ...(CFG.proxy ? ['--proxy-server=' + CFG.proxy] : []),
@@ -2027,7 +2033,7 @@ const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); ret
         fs.writeFileSync(path.join(OUT, 'wm_urls.json'), JSON.stringify(wmUrls, null, 2));
         const skillDir = path.resolve(__dirname, '..');
         const pyCands = [wmCfg.python, process.env.DSH_PYTHON, 'python3',
-          '/Users/yanbing/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/python/bin/python3'].filter(Boolean);
+          '/Users/yanbing/.dsh/dsh-runtimes/dsh-primary-runtime/dependencies/python/bin/python3', 'python', 'py'].filter(Boolean);
         let py = 'python3';
         for (const c of pyCands) {
           try { execFileSync(c, ['-c', 'import PIL'], { stdio: 'ignore' }); py = c; break; } catch (e) { }
