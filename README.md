@@ -46,6 +46,20 @@ website-qa/
 └── README.md
 ```
 
+## 安装
+
+```bash
+git clone https://github.com/ZXCj1/website-qa.git
+cd website-qa
+./install.sh --link
+```
+
+- `install.sh` 会检查 Node/Python/Chrome，安装 `puppeteer-core` 与 `openpyxl/pillow`
+- `--link` 会把目录链接到 `~/.dsh/skills/website-qa`，这样 DSH 能直接通过 `skill` 工具加载
+- 不用 DSH 的话去掉 `--link` 即可，按下面「使用」直接跑脚本
+
+Windows 用户可跳过脚本，手动执行「依赖」里的两条命令。
+
 ## 依赖
 
 - Node.js 18+，`puppeteer-core`（使用系统 Chrome）
