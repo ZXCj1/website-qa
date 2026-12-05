@@ -75,10 +75,20 @@ pip install openpyxl pillow
 
 ```bash
 cp config.example.json config.json
-# 改 site / proxy / selectors / coverage
+# 只改 site（必填）和 proxy（直连不通时）
 node scripts/run.js --config config.json
 python3 scripts/report.py --input output/result.json --out output
 ```
+
+选择器可以不填：采集器会按首页结构自动识别模板并套用：
+
+| 模板 | 识别特征 |
+|---|---|
+| cms | `article` + `/archives/` + `li.next`（常见 CMS 主题） |
+| vue | `article.post-card-item` 或 `/post/`（自定义 Vue 单页） |
+| rank | 年龄确认弹窗或 `a.rank-card[title]`（排行榜式 + 年龄门） |
+
+需要覆盖时再在 `selectors` 里写，显式配置优先于自动识别。
 
 可选：正文配图水印取证
 
