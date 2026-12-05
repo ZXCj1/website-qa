@@ -112,9 +112,9 @@ output/
 
 | 站点类型 | 关键配置 |
 |---|---|
-| Mirages 主题（mrds66/1024cg/818hl） | `card: article`、`cardLink: a[href*="/archives/"]`、`pagerNext: li.next a` |
-| 自定义 Vue（lieqihub） | 无列表日期，用详情 `datePublished` 反查昨日；`.van-popup` |
-| 51fans1 | 年龄门 `#ageWarningConfirm`、`a[href*="/archives/"][title]` 卡片、`z-image-loader-url` 懒加载封面 |
+| 传统 CMS 主题 | `card: article`、`cardLink: a[href*="/archives/"]`、`pagerNext: li.next a` |
+| 自定义 Vue 单页 | 列表无日期，用详情 `datePublished` 反查昨日；弹窗 `.van-popup` |
+| 带年龄门站点 | 确认按钮 `#ageWarningConfirm`、用 `a[href][title]` 作卡片、`z-image-loader-url` 懒加载封面 |
 
 ## License
 
