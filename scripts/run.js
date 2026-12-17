@@ -234,11 +234,14 @@ const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); ret
     return { resp, status: resp ? resp.status() : null, pop };
   };
 
-  const imgStats = async () => {
+  const imgStats = async (useArticle) => {
     await settle();
+    const scopeSel = useArticle ? (S.articleBody || '') : '';
     return page.evaluate(async (stretch, bodySel) => {
-      const scope = document.querySelector(bodySel) || document.body;
-      const ims = [...scope.querySelectorAll('img')].filter(i => !i.closest('[data-ad-id],[data-ad_type],[class*="ad-"],[class*="advert"],[class*="banner"],.dplayer'));
+      const scope = (bodySel && document.querySelector(bodySel)) || document.body;
+      const AD_SEL = '[data-ad-id],[data-ad_type],[class*="advert"],[class*="ad-banner"],[class*="banner-ad"],[class*="horizontal-banner"],[class*="ad-container"],[class*="ad-item"],[class*="ad-slot"],.dplayer,.article-ads-btn,a.tjtagmanager';
+      const inAd = i => { let e = i; while (e && e !== document.body && e !== document.documentElement) { if (e.matches && e.matches(AD_SEL)) return true; e = e.parentElement; } return false; };
+      const ims = [...scope.querySelectorAll('img')].filter(i => !inAd(i));
       const vis = i => { const r = i.getBoundingClientRect(); return r.width > 2 && r.height > 2; };
       const cand = i => (i.getAttribute('z-image-loader-url') || i.getAttribute('data-src') || i.getAttribute('data-original') || i.currentSrc || i.src || (i.srcset ? i.srcset.split(',')[0].trim().split(' ')[0] : '') || '');
       const probe = async src => {
@@ -273,7 +276,7 @@ const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); ret
         hidden: ims.filter(i => i.complete && i.naturalWidth === 0 && !vis(i)).length,
         brokenSamples: brokenList.slice(0, 3).map(i => cand(i).slice(-70))
       };
-    }, TH.stretchRatio, S.articleBody || '.post-content');
+    }, TH.stretchRatio, scopeSel);
   };
 
   async function listCards() {
@@ -544,7 +547,7 @@ const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); ret
     fix: ddFailTotal ? '修复下拉目标页中的失效链接。' : '' });
 
   // 图片
-  const hi = await imgStats();
+  const hi = await imgStats(false);
   const imgShot = await shot('02_home_images');
   add({ module: '首页巡检', sub: '图片展示', item: '图片无法加载', std: '可见主图无破图（排除占位/图标/隐藏副本/已解密渲染）', pri: 'P1',
     result: hi.total === 0 ? '不适用' : (hi.broken === 0 ? '正常' : '异常'),
@@ -953,7 +956,7 @@ const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); ret
           (realClusters.length ? '：' + realClusters.slice(0, 2).map(cl => cl.map(x => x.title.slice(0, 14)).join(' ↔ ')).join('；') : ''),
       shot: cShot, box: { x: 100, y: 200, w: 1240, h: 400 } });
     // 图片
-    const cImg = await imgStats();
+    const cImg = await imgStats(false);
     add({ module: '分类页巡检', sub: '列表图片', item: '图片加载失败（' + c.name + '）', std: '滚动后列表主图有效像素', pri: 'P1',
       result: cImg.broken === 0 ? '正常' : '异常',
       desc: '滚动到底后 <img> ' + cImg.total + ' 张，可见破图 ' + cImg.broken + ' 张，隐藏/占位 ' + cImg.hidden + ' 张已排除；封面多为背景图，背景图只判是否渲染',
@@ -1220,7 +1223,10 @@ const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); ret
       return {
         url: location.href, title: document.title, h1s,
         bodyLen: t.length, ps: ps.length, dupParas: [...new Set(dupP)].length,
-        imgs: art.querySelectorAll('img').length,
+        imgs: (function () {
+          const AD_SEL = '[data-ad-id],[data-ad_type],[class*="advert"],[class*="ad-banner"],[class*="banner-ad"],[class*="horizontal-banner"],[class*="ad-container"],[class*="ad-item"],[class*="ad-slot"],.article-ads-btn,a.tjtagmanager';
+          return [...art.querySelectorAll('img')].filter(i => { let e = i; while (e && e !== document.body && e !== document.documentElement) { if (e.matches && e.matches(AD_SEL)) return false; e = e.parentElement; } return true; }).length;
+        })(),
         video: v ? { dur: +(v.duration || 0).toFixed(1), rs: v.readyState, src: (v.currentSrc || v.src || '').slice(0, 30) } : null,
         commentForm: !!document.querySelector('form.comment-form,#comment-form,textarea[name=text],.comment-form,textarea#comment,.comment-enter textarea,textarea[placeholder*="评论"]'),
         commentCount: document.querySelectorAll('.comment-list li,.comment-item,.comment-body,[class*="comment-item"]:not([class*="dplayer"])').length,
@@ -1285,7 +1291,7 @@ const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); ret
       result: d.dupParas === 0 ? '正常' : '待复核',
       desc: '正文段落 ' + d.ps + ' 段，重复段落 ' + d.dupParas + ' 段（>20 字完全相同）',
       shot: dShot, box: { x: 300, y: 200, w: 840, h: 500 } });
-    const dimg = await imgStats();
+    const dimg = await imgStats(true);
     const dimgShot = await shot('detail_' + (di + 1) + '_imgs');
     // 同篇正文图片重复：正文配图 dHash 聚类（排除广告/横幅/外链图）
     let dupBody = { n: 0, clusters: [], shots: [] };
@@ -1298,8 +1304,11 @@ const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); ret
         const imgs = [...scope.querySelectorAll('img')].filter(i => {
           const r = i.getBoundingClientRect();
           if (r.width < 120 || r.height < 80) return false;
-          if (i.closest('.dplayer') || i.closest(asel) || i.closest('.article-ads-btn')) return false;
-          if (i.closest('[data-ad-id],[data-ad_type],[class*="ad-"],[class*="advert"]')) return false;
+          if (i.closest(asel)) return false;
+          {
+            const AD_SEL = '[data-ad-id],[data-ad_type],[class*="advert"],[class*="ad-banner"],[class*="banner-ad"],[class*="horizontal-banner"],[class*="ad-container"],[class*="ad-item"],[class*="ad-slot"],.dplayer,.article-ads-btn,a.tjtagmanager';
+            let e = i; while (e && e !== document.body && e !== document.documentElement) { if (e.matches && e.matches(AD_SEL)) return false; e = e.parentElement; }
+          }
           const a = i.closest('a');
           if (a) {
             const href = a.getAttribute('href') || '';
