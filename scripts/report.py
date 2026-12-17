@@ -241,10 +241,12 @@ if os.path.exists(scan_path):
             d['words'].add(w)
     for pg in (sl.get('minorPages') or []):
         u = pg.get('url')
-        if pg.get('explicit'):
-            add_row('未成年-明确未成年词', u, pg.get('explicit'), '高风险')
+        if pg.get('explicit') or pg.get('p0regex'):
+            add_row('未成年-明确未成年词', u, list(pg.get('explicit') or []) + list(pg.get('p0regex') or []), '高风险')
         if pg.get('identity') and pg.get('risk'):
             add_row('未成年-身份+行为双命中', u, list(pg.get('identity') or []) + list(pg.get('risk') or []), '高风险')
+        if pg.get('identity') and (pg.get('family') or pg.get('campus')):
+            add_row('未成年-身份+亲属/校园组合', u, list(pg.get('identity') or []) + list(pg.get('family') or []) + list(pg.get('campus') or []), '高风险')
     for pg in (sl.get('violencePages') or []):
         add_row('性暴力题材', pg.get('url'), pg.get('words'), '高风险')
     for pg in (sl.get('beastPages') or []):

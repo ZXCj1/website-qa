@@ -1203,6 +1203,19 @@ const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); ret
     campus: ['学生', '校园', '校服', '高中', '初中', '小学', '学妹', '学弟', '班级', '教室', '宿舍', '课桌', '未成年', '萝莉', '少女'],
     age: ['13岁', '14岁', '15岁', '16岁', '17岁']
   }, CFG.minor || {});
+  // 未成年人敏感词库（rules/minor-lexicon.json，来自「共享中心-未成年人敏感词库.xlsx」）
+  try {
+    const lex = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'rules', 'minor-lexicon.json'), 'utf8'));
+    const addAll = (k, arr) => { scanLex[k] = [...new Set((scanLex[k] || []).concat(arr || []))]; };
+    addAll('explicit', lex.p0);
+    addAll('identity', lex.p1);
+    const entries = lex.entries || [];
+    const byL1 = l1 => { const out = []; entries.forEach(e => { if (e.l1 === l1) { out.push(e.term); (e.variants || []).forEach(v => out.push(v)); } }); return out; };
+    addAll('family', byL1('亲属与家庭称谓'));
+    addAll('campus', byL1('校园场景'));
+    addAll('age', byL1('年龄与状态'));
+    scanLex.minorRegex = lex.p0_regex || [];
+  } catch (e) { }
 
   const detailMinors = [];
   const pubArts = [];
@@ -1697,7 +1710,19 @@ const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); ret
 
   // ================= 6 敏感内容 =================
   const allTexts = [{ url: B + '/', text: homeText }].concat(scanTexts, detailMinors);
-  const f = (arr, t) => arr.filter(k => t.indexOf(k) > -1);
+  const f = (arr, t) => {
+    const raw = String(t || '');
+    const low = raw.toLowerCase();
+    const compact = low.replace(/[\s\u3000]+/g, '');
+    return (arr || []).filter(k => {
+      const kk = String(k || '').toLowerCase().replace(/[\s\u3000]+/g, '');
+      if (!kk) return false;
+      if (/^[a-z0-9]+$/.test(kk)) {
+        try { return new RegExp('(^|[^a-z0-9])' + kk + '([^a-z0-9]|$)').test(low); } catch (e) { return false; }
+      }
+      return compact.indexOf(kk) > -1;
+    });
+  };
   // 文章重复发布：跨文章比对标题/正文（同一篇被改名或多处发布）
   try {
     const normT = t => String(t || '').toLowerCase().replace(/[\s\p{P}\p{S}\u3000]+/gu, '');
@@ -1723,9 +1748,10 @@ const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); ret
         fix: '确认是否为同一篇重复发布，保留一篇并下线另一篇。' });
     }
   } catch (e) { }
-  const hits = allTexts.map(x => ({ url: x.url, id: f(scanLex.identity, x.text), exp: f(scanLex.explicit, x.text), risk: f(scanLex.risk, x.text), ex: f(scanLex.exclude, x.text), pol: f(scanLex.political, x.text), vio: f(scanLex.violence, x.text), beast: f(scanLex.beast, x.text), campus: f(scanLex.campus, x.text), age: f(scanLex.age, x.text) }));
-  const expHit = hits.filter(h => h.exp.length);
+  const hits = allTexts.map(x => ({ url: x.url, id: f(scanLex.identity, x.text), exp: f(scanLex.explicit, x.text), risk: f(scanLex.risk, x.text), ex: f(scanLex.exclude, x.text), pol: f(scanLex.political, x.text), vio: f(scanLex.violence, x.text), beast: f(scanLex.beast, x.text), campus: f(scanLex.campus, x.text), age: f(scanLex.age, x.text), fam: f(scanLex.family || [], x.text), p0re: (scanLex.minorRegex || []).filter(rx => { try { return new RegExp(rx, 'i').test(x.text); } catch (e) { return false; } }) }));
+  const expHit = hits.filter(h => h.exp.length || h.p0re.length);
   const dualHit = hits.filter(h => h.id.length && h.risk.length);
+  const comboHit = hits.filter(h => h.id.length && (h.fam.length || h.campus.length));
   const polHit = hits.filter(h => h.pol.length);
   const vioHit = hits.filter(h => h.vio.length);
   const beastHit = hits.filter(h => h.beast.length);
@@ -1733,14 +1759,16 @@ const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); ret
   const uniqUrls = arr => { const seen = {}; const out = []; arr.forEach(h => { if (!seen[h.url]) { seen[h.url] = 1; out.push(h.url); } }); return out; };
   const urlText = arr => { const u = uniqUrls(arr); return u.length ? ('命中文章：' + u.slice(0, 40).join('、') + (u.length > 40 ? ' 等 ' + u.length + ' 篇（完整清单见「敏感内容命中」页）' : '')) : ''; };
   const minorShot = await shot('05_minor');
-  add({ module: '敏感内容巡检', sub: '内容检查', item: '未成年相关内容', std: '明确未成年词或身份词+行为词命中即高风险，转人工复核', pri: '高风险',
-    result: (expHit.length || dualHit.length) ? '待复核' : '正常',
+  add({ module: '敏感内容巡检', sub: '内容检查', item: '未成年相关内容', std: '明确未成年词 / 身份词+行为词 / 身份词+亲属或校园场景 命中即高风险，转人工复核', pri: '高风险',
+    result: (expHit.length || dualHit.length || comboHit.length) ? '待复核' : '正常',
     desc: '扫描 ' + hits.length + ' 个页面可见文本（不扫源码）：明确未成年词命中 ' + expHit.length + ' 页' +
       (expHit.length ? '（' + [...new Set([].concat.apply([], expHit.map(h => h.exp)))].join(',') + '）' : '') +
       '；身份词+行为词双命中 ' + dualHit.length + ' 页' +
       (dualHit.length ? '（身份词 ' + [...new Set([].concat.apply([], dualHit.map(h => h.id)))].slice(0, 6).join(',') +
         ' + 行为词 ' + [...new Set([].concat.apply([], dualHit.map(h => h.risk)))].slice(0, 5).join(',') + '）' : '') +
-      ((expHit.length || dualHit.length) ? '；' + urlText(expHit.concat(dualHit)) : ''),
+      '；身份词+亲属/校园场景组合 ' + comboHit.length + ' 页' +
+      (comboHit.length ? '（' + [...new Set([].concat.apply([], comboHit.map(h => [].concat(h.id, h.fam, h.campus))))].slice(0, 8).join(',') + '）' : '') +
+      ((expHit.length || dualHit.length || comboHit.length) ? '；' + urlText(expHit.concat(dualHit).concat(comboHit)) : ''),
     shot: minorShot, box: { x: 200, y: 200, w: 1040, h: 500 },
     fix: '命中即转人工复核；报告不复述违规正文。' });
   add({ module: '敏感内容巡检', sub: '内容检查', item: '性暴力题材', std: '不得出现强奸、迷奸、下药、奸尸等性暴力题材', pri: '高风险',
@@ -1838,6 +1866,7 @@ const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); ret
     }
   };
   // ================= 11.5 移动端巡检（iPhone UA + 375 视口） =================
+  if (!COV.skipMobile) {
   try {
     const MUA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
     const mob = await browser.newPage();
@@ -1950,6 +1979,7 @@ const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); ret
       desc: '移动端巡检异常：' + String(e.message || e).slice(0, 60), shot: homeShot, box: null, fix: '' });
   }
 
+  }
   // ================= 12 全站检查（sitemap / 死链 / 404 / 跳转链） =================
   try {
     const sp = await browser.newPage();
@@ -2020,7 +2050,7 @@ const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); ret
   fs.writeFileSync(path.join(OUT, 'checklist.json'), JSON.stringify(checklist, null, 2));
   fs.writeFileSync(path.join(OUT, 'scan-log.json'), JSON.stringify({
     political: polLog,
-    minorPages: hits.filter(h => h.exp.length || (h.id.length && h.risk.length)).map(h => ({ url: h.url, explicit: h.exp, identity: h.id, risk: h.risk })),
+    minorPages: hits.filter(h => h.exp.length || h.p0re.length || (h.id.length && (h.risk.length || h.fam.length || h.campus.length))).map(h => ({ url: h.url, explicit: h.exp, identity: h.id, risk: h.risk, family: h.fam, campus: h.campus, p0regex: h.p0re })),
     violencePages: vioHit.map(h => ({ url: h.url, words: h.vio })),
     beastPages: beastHit.map(h => ({ url: h.url, words: h.beast })),
     studentSexPages: stuSexHit.map(h => ({ url: h.url, campus: h.campus, age: h.age, risk: h.risk }))
