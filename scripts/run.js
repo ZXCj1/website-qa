@@ -239,7 +239,7 @@ const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); ret
     const scopeSel = useArticle ? (S.articleBody || '') : '';
     return page.evaluate(async (stretch, bodySel) => {
       const scope = (bodySel && document.querySelector(bodySel)) || document.body;
-      const AD_SEL = '[data-ad-id],[data-ad_type],[class*="advert"],[class*="ad-banner"],[class*="banner-ad"],[class*="horizontal-banner"],[class*="ad-container"],[class*="ad-item"],[class*="ad-slot"],.dplayer,.article-ads-btn,a.tjtagmanager';
+      const AD_SEL = '[data-ad-id],[data-ad_type],[class*="ad-"],[class*="advert"],[class*="banner"],.dplayer,.article-ads-btn,a.tjtagmanager';
       const inAd = i => { let e = i; while (e && e !== document.body && e !== document.documentElement) { if (e.matches && e.matches(AD_SEL)) return true; e = e.parentElement; } return false; };
       const ims = [...scope.querySelectorAll('img')].filter(i => !inAd(i));
       const vis = i => { const r = i.getBoundingClientRect(); return r.width > 2 && r.height > 2; };
@@ -1224,7 +1224,7 @@ const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); ret
         url: location.href, title: document.title, h1s,
         bodyLen: t.length, ps: ps.length, dupParas: [...new Set(dupP)].length,
         imgs: (function () {
-          const AD_SEL = '[data-ad-id],[data-ad_type],[class*="advert"],[class*="ad-banner"],[class*="banner-ad"],[class*="horizontal-banner"],[class*="ad-container"],[class*="ad-item"],[class*="ad-slot"],.article-ads-btn,a.tjtagmanager';
+          const AD_SEL = '[data-ad-id],[data-ad_type],[class*="ad-"],[class*="advert"],[class*="banner"],.dplayer,.article-ads-btn,a.tjtagmanager';
           return [...art.querySelectorAll('img')].filter(i => { let e = i; while (e && e !== document.body && e !== document.documentElement) { if (e.matches && e.matches(AD_SEL)) return false; e = e.parentElement; } return true; }).length;
         })(),
         video: v ? { dur: +(v.duration || 0).toFixed(1), rs: v.readyState, src: (v.currentSrc || v.src || '').slice(0, 30) } : null,
@@ -1306,7 +1306,7 @@ const yesterday = (() => { const d = new Date(); d.setDate(d.getDate() - 1); ret
           if (r.width < 120 || r.height < 80) return false;
           if (i.closest(asel)) return false;
           {
-            const AD_SEL = '[data-ad-id],[data-ad_type],[class*="advert"],[class*="ad-banner"],[class*="banner-ad"],[class*="horizontal-banner"],[class*="ad-container"],[class*="ad-item"],[class*="ad-slot"],.dplayer,.article-ads-btn,a.tjtagmanager';
+            const AD_SEL = '[data-ad-id],[data-ad_type],[class*="ad-"],[class*="advert"],[class*="banner"],.dplayer,.article-ads-btn,a.tjtagmanager';
             let e = i; while (e && e !== document.body && e !== document.documentElement) { if (e.matches && e.matches(AD_SEL)) return false; e = e.parentElement; }
           }
           const a = i.closest('a');
